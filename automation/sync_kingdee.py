@@ -223,6 +223,7 @@ def main():
     env["PYTHONIOENCODING"] = "utf-8"
 
     error_msg = None
+    degraded = []  # 单个数据源失败时记录，不阻断后续数据源与构建/推送
     try:
         # 1) 导出
         log("=== 步骤 1/9: 金蝶导出采购订单 ===")
@@ -245,72 +246,86 @@ def main():
         log(f"已覆盖: {target_file}")
 
         # 2b) 导出全量采购订单（含已关闭），供准交率使用
-        log("=== 步骤 3/9: 金蝶导出全量采购订单（含已关闭） ===")
-        snap2 = snapshot_exports(incoming_dir)
-        env_full = env.copy()
-        env_full["KINGDEE_PO_SCHEME"] = "默认方案（个人）"
-        run_subprocess(
-            [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
-            cwd=str(collector_dir),
-            env=env_full,
-            timeout=900
-        )
-        log("=== 步骤 4/9: 复制全量采购订单 ===")
-        latest_full = find_latest_export(incoming_dir, snap2)
-        full_target = dashboard_dir / "src" / "otd_po_full.xlsx"
-        copy_err = copy_with_retry(latest_full, full_target)
-        if copy_err is not None:
-            log(f"❌ 复制失败：{full_target} 被其他程序占用。")
-            raise copy_err
-        log(f"已覆盖: {full_target}")
+        # 注意：以下可选数据源各自隔离失败。历史上收料通知单导出失败会让整个
+        # try 块中断，导致后面的采购申请单（周计划数据源）同步被跳过。
+        try:
+            log("=== 步骤 3/9: 金蝶导出全量采购订单（含已关闭） ===")
+            snap2 = snapshot_exports(incoming_dir)
+            env_full = env.copy()
+            env_full["KINGDEE_PO_SCHEME"] = "默认方案（个人）"
+            run_subprocess(
+                [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
+                cwd=str(collector_dir),
+                env=env_full,
+                timeout=900
+            )
+            log("=== 步骤 4/9: 复制全量采购订单 ===")
+            latest_full = find_latest_export(incoming_dir, snap2)
+            full_target = dashboard_dir / "src" / "otd_po_full.xlsx"
+            copy_err = copy_with_retry(latest_full, full_target)
+            if copy_err is not None:
+                log(f"❌ 复制失败：{full_target} 被其他程序占用。")
+                raise copy_err
+            log(f"已覆盖: {full_target}")
+        except Exception as e:
+            degraded.append(f"全量采购订单（{type(e).__name__}: {e}）")
+            log(f"⚠️ 全量采购订单同步失败，已跳过并继续后续步骤：{type(e).__name__}: {e}")
 
         # 2c) 收料通知单（准交率数据源）
         # 方案「111111」列最全（含源单单号/合格入库关联数量/实收数量），
         # 过滤已在金蝶侧固定为「收料日期 = 本月」，因此可直接用于当月准交率。
         if cfg.get("sync", {}).get("enable_recv_sync", False):
-            log("=== 步骤 5/9: 金蝶导出收料通知单 ===")
-            snap3 = snapshot_exports(incoming_dir)
-            env_recv = env.copy()
-            env_recv["KINGDEE_FORM"] = "收料通知单列表"
-            env_recv["KINGDEE_PO_SCHEME"] = cfg.get("sync", {}).get("recv_scheme", "111111")
-            run_subprocess(
-                [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
-                cwd=str(collector_dir),
-                env=env_recv,
-                timeout=900
-            )
-            log("=== 步骤 6/9: 复制收料通知单 ===")
-            latest_recv = find_latest_export(incoming_dir, snap3)
-            recv_target = dashboard_dir / "src" / "otd_recv.xlsx"
-            copy_err = copy_with_retry(latest_recv, recv_target)
-            if copy_err is not None:
-                log(f"❌ 复制失败：{recv_target} 被其他程序占用。")
-                raise copy_err
-            log(f"已覆盖: {recv_target}")
+            try:
+                log("=== 步骤 5/9: 金蝶导出收料通知单 ===")
+                snap3 = snapshot_exports(incoming_dir)
+                env_recv = env.copy()
+                env_recv["KINGDEE_FORM"] = "收料通知单列表"
+                env_recv["KINGDEE_PO_SCHEME"] = cfg.get("sync", {}).get("recv_scheme", "111111")
+                run_subprocess(
+                    [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
+                    cwd=str(collector_dir),
+                    env=env_recv,
+                    timeout=900
+                )
+                log("=== 步骤 6/9: 复制收料通知单 ===")
+                latest_recv = find_latest_export(incoming_dir, snap3)
+                recv_target = dashboard_dir / "src" / "otd_recv.xlsx"
+                copy_err = copy_with_retry(latest_recv, recv_target)
+                if copy_err is not None:
+                    log(f"❌ 复制失败：{recv_target} 被其他程序占用。")
+                    raise copy_err
+                log(f"已覆盖: {recv_target}")
+            except Exception as e:
+                degraded.append(f"收料通知单（{type(e).__name__}: {e}）")
+                log(f"⚠️ 收料通知单同步失败，已跳过并继续后续步骤：{type(e).__name__}: {e}")
         else:
             log("=== 步骤 5-6/9: 收料单同步未启用（enable_recv_sync=false），跳过 ===")
 
         # 2d) 采购申请单（管理台「待下单汇总」与申请单匹配数据源）
         if cfg.get("sync", {}).get("enable_apply_sync", True):
-            log("=== 步骤 7/9: 金蝶导出采购申请单 ===")
-            snap4 = snapshot_exports(incoming_dir)
-            env_apply = env.copy()
-            env_apply["KINGDEE_FORM"] = "采购申请单列表"
-            env_apply["KINGDEE_PO_SCHEME"] = cfg.get("sync", {}).get("apply_scheme", "周计划（含备注）")
-            run_subprocess(
-                [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
-                cwd=str(collector_dir),
-                env=env_apply,
-                timeout=900
-            )
-            log("=== 步骤 8/9: 复制采购申请单 ===")
-            latest_apply = find_latest_export(incoming_dir, snap4)
-            apply_target = dashboard_dir / "src" / "otd_apply.xlsx"
-            copy_err = copy_with_retry(latest_apply, apply_target)
-            if copy_err is not None:
-                log(f"❌ 复制失败：{apply_target} 被其他程序占用。")
-                raise copy_err
-            log(f"已覆盖: {apply_target}")
+            try:
+                log("=== 步骤 7/9: 金蝶导出采购申请单 ===")
+                snap4 = snapshot_exports(incoming_dir)
+                env_apply = env.copy()
+                env_apply["KINGDEE_FORM"] = "采购申请单列表"
+                env_apply["KINGDEE_PO_SCHEME"] = cfg.get("sync", {}).get("apply_scheme", "周计划（含备注）")
+                run_subprocess(
+                    [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
+                    cwd=str(collector_dir),
+                    env=env_apply,
+                    timeout=900
+                )
+                log("=== 步骤 8/9: 复制采购申请单 ===")
+                latest_apply = find_latest_export(incoming_dir, snap4)
+                apply_target = dashboard_dir / "src" / "otd_apply.xlsx"
+                copy_err = copy_with_retry(latest_apply, apply_target)
+                if copy_err is not None:
+                    log(f"❌ 复制失败：{apply_target} 被其他程序占用。")
+                    raise copy_err
+                log(f"已覆盖: {apply_target}")
+            except Exception as e:
+                degraded.append(f"采购申请单（{type(e).__name__}: {e}）")
+                log(f"⚠️ 采购申请单同步失败，已跳过并继续后续步骤：{type(e).__name__}: {e}")
         else:
             log("=== 步骤 7-8/9: 申请单同步未启用（enable_apply_sync=false），跳过 ===")
 
@@ -353,6 +368,8 @@ def main():
             run_subprocess([git_exe, "push", "origin", "main"], cwd=str(dashboard_dir))
             log("已推送至 origin/main（含重建产物），GitHub Actions 将自动部署")
 
+        if degraded:
+            log("⚠️ 本次同步存在失败步骤（其余数据已照常构建并推送）: " + "；".join(degraded))
         log("=== 同步完成 ===")
 
     except subprocess.TimeoutExpired as e:
@@ -362,11 +379,16 @@ def main():
         error_msg = f"{type(e).__name__}: {e}"
         log(f"❌ {error_msg}")
 
-    # 4) 失败通知
-    if error_msg:
+    # 4) 失败通知（整体失败或部分数据源失败都要告警）
+    if error_msg or degraded:
         log("=== 步骤 4/4: 发送失败告警 ===")
-        title = "金蝶→看板同步失败"
-        content = error_msg.replace("\n", "\n> ")
+        title = "金蝶→看板同步失败" if error_msg else "金蝶→看板同步部分失败"
+        parts = []
+        if error_msg:
+            parts.append(error_msg)
+        if degraded:
+            parts.append("部分数据源失败（其余数据已照常构建并推送）: " + "；".join(degraded))
+        content = "；".join(parts).replace("\n", "\n> ")
         send_wecom(wecom.get("webhook_url", ""), title, content, wecom.get("mentioned_mobiles"))
         sys.exit(1)
 
