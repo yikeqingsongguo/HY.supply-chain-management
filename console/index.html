@@ -777,14 +777,14 @@ table.wk{width:100%;border-collapse:collapse;font-size:12.5px}
 table.wk.wk-items{table-layout:fixed}
 table.wk.wk-items td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 table.wk.wk-items td.td-remark,table.wk.wk-items td.spec-cell{white-space:nowrap}
-/* 下钻弹窗 · SPU 层：字号放大 + SPU 灰底等宽标签 + 数量品牌蓝加粗，和 SKU 层同一套视觉语言 */
-table.wk.wk-spu-level{font-size:13.5px}
-table.wk.wk-spu-level thead th{font-size:13px;font-weight:600;color:#0B5E57;background:#DCF1EC;
+/* 下钻弹窗 · SPU 层：SPU 细框纯文字（无淡底）+ 数量品牌蓝加粗，和 SKU 层同一套视觉语言 */
+table.wk.wk-spu-level{font-size:14.5px}
+table.wk.wk-spu-level thead th{font-size:13.5px;font-weight:600;color:#0B5E57;background:#DCF1EC;
   border-bottom:1px solid #BFE6DF;padding:9px 10px}
-table.wk.wk-spu-level tbody td{padding:9px 10px;color:#2B3E44;border-bottom:1px solid #EEF4F2}
+table.wk.wk-spu-level tbody td{padding:10px 10px;color:#2B3E44;border-bottom:1px solid #EEF4F2}
 table.wk.wk-spu-level tbody tr:hover{background:#F1FAF7}
-table.wk.wk-spu-level .wk-spu-cell{font-size:12.5px;padding:3px 9px}
-table.wk.wk-spu-level .wk-qty-strong{font-size:14.5px}
+table.wk.wk-spu-level .wk-spu-cell{font-size:21px;padding:1px 6px}
+table.wk.wk-spu-level .wk-qty-strong{font-size:16px}
 table.wk th{text-align:left;color:var(--muted);font-weight:500;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.wk td{padding:7px 8px;border-bottom:1px solid #F2F2F2;vertical-align:middle}
 table.wk tbody tr.wk-row{cursor:pointer}
@@ -1083,10 +1083,11 @@ table.wk td b{white-space:nowrap}
     .wk-td-stat span{ font-size:12.5px; color:#5b6577; background:#fff; border:1px solid #e6ebf3; border-radius:8px; padding:6px 12px; }
     .wk-td-stat b{ color:#1f2a44; font-weight:700; margin-right:2px; }
     .wk-td-body{ flex:1 1 auto; min-height:0; max-height:none; overflow:auto; padding:0; }
-    /* 备注标签 + SPU 分组行 */
-    .wk-spu-cell{ font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11.5px; font-weight:600;
-      background:#E4EBF3; color:#2F4256; border:1px solid #CFDAE6; letter-spacing:.02em;
-      padding:2px 8px; border-radius:5px; display:inline-block; min-width:44px; text-align:center; }
+    /* 备注标签 + SPU 分组行：细框包住文字，去掉淡底与固定最小宽度，把列宽全留给数字 */
+    .wk-spu-cell{ font-family:Calibri,"Microsoft YaHei",sans-serif; font-size:21px; font-weight:600;
+      font-variant-numeric:normal; font-feature-settings:normal;
+      background:transparent; color:#2F4256; border:1px solid #B7C7D6; letter-spacing:0;
+      padding:1px 6px; border-radius:4px; display:inline-block; min-width:0; text-align:center; line-height:1.2; }
     .wk-qty-strong{ color:#1E8FD0; font-weight:800; font-variant-numeric:tabular-nums; }
     .wk-doc{ max-width:62px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .wk-expect{ font-size:11.5px; color:#4A5668; white-space:nowrap; }
@@ -1101,10 +1102,10 @@ table.wk td b{white-space:nowrap}
     #wkTrendTable.spu-mode .wk-facet-btn{ font-size:13.5px; font-weight:600; padding:10px 8px; }
     #wkTrendTable.spu-mode .wk-caret{ font-size:12px; }
     /* 数据行：原来沿用 12.5px + 浅灰，看着又小又淡 */
-    #wkTrendTable.spu-mode tbody td{ font-size:13.5px; padding:9px 10px; color:#2B3E44; }
+    #wkTrendTable.spu-mode tbody td{ font-size:14.5px; padding:10px 10px; color:#2B3E44; }
     #wkTrendTable.spu-mode tbody tr:hover{ background:#F1FAF7; }
-    #wkTrendTable.spu-mode tbody td .wk-spu-cell{ font-size:12.5px; padding:3px 9px; }
-    #wkTrendTable.spu-mode tbody td .wk-qty-strong{ font-size:14.5px; }
+    #wkTrendTable.spu-mode tbody td .wk-spu-cell{ font-size:21px; padding:1px 6px; }
+    #wkTrendTable.spu-mode tbody td .wk-qty-strong{ font-size:16px; }
     #wkTrendTable.spu-mode tbody td .wk-rmk{ font-size:11.5px; }
     .wk-td-table{ width:100%; min-width:1180px; border-collapse:collapse; font-size:13px; }
     .wk-td-table thead th{ position:sticky; top:0; background:#eef3fb; color:#41506b; text-align:left; padding:10px 12px; font-weight:600; white-space:nowrap; border-bottom:1px solid #dde5f1; }
@@ -13864,13 +13865,18 @@ var DEMO_MAP = [
   { sku: 'SKU-D4004', supplier: '宁波华远五金制造', buyer: '王强', note: '示例数据' },
   { sku: 'SKU-E5005', supplier: '深圳恒通包装材料', buyer: '李娜', note: '示例数据' }
 ];
+/* 历史 bug：云端非 origin 报错时会把 DEMO_MAP 写进 localStorage，
+   之后即使修好加载逻辑，这 5 条也会一直冒出来污染映射/待办。这里读取时直接剔除。 */
+var DEMO_SKUS = { 'SKU-A1001': 1, 'SKU-B2002': 1, 'SKU-C3003': 1, 'SKU-D4004': 1, 'SKU-E5005': 1 };
 
 function loadLocalMap() {
   try {
     var raw = localStorage.getItem(LS_MAP);
     if (!raw) return null;
     var arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr : null;
+    if (!Array.isArray(arr)) return null;
+    var clean = arr.filter(function (m) { return !(m && DEMO_SKUS[Core.normSKU(m.sku)]); });
+    return clean.length ? clean : null;
   } catch (e) { return null; }
 }
 function saveLocalMap() {
@@ -14192,27 +14198,21 @@ function initMapping() {
       (_needHeal ? '（补传本机报价 ' + _needHeal + ' 条…）' : ''));
     if (_needHeal) setTimeout(function () { try { saveMapping(true); } catch (e4) {} }, 800);
   }).catch(function (err) {
-    /* 云端连不上：域名不在允许列表（GitHub Pages 就是这样）时，服务端返回 403 access_denied，
-       而浏览器先被 CORS 拦掉，SDK 抛的是 TypeError: Failed to fetch —— 两种都要按「只读本机」处理 */
-    var emsg = (err && err.message) || '';
+    /* 云端任何失败都必须回退到发布映射（map.json / BUNDLED_MAP）。
+       早前只对 origin/Failed to fetch 回退，token 失效、表结构不匹配等会掉进 DEMO_MAP 5 条，
+       runMatch 因此把上千个真实 SKU 判成「未匹配」——用户看到的就是刷新后 1246 条补录。 */
+    state.cloudOK = false;
+    var emsg = (err && err.message) || (err && err.error_description) || '';
     var isOriginBlock = (err && err.code === 'origin') ||
       /Failed to fetch|NetworkError|Load failed|fetch failed|network error/i.test(emsg);
-    if (isOriginBlock) {
-      state.cloudBlocked = true;
-      state.cloudBlockedAt = Date.now();
-      cloudErr = (err && err.code === 'origin') ? '域名不在云端允许列表' : '无法连接云端（域名受限或网络不通）';
-      showCloudBanner(true);
-      setSync('local', '云端不可达 · 改动只存本机');
-      return initFromPublished(local);
-    }
-    state.cloudOK = false;
-    if (!state.mapping.length) {
-      state.mapping = DEMO_MAP.map(function (m) {
-        return { rid: '', sku: m.sku, supplier: m.supplier, buyer: m.buyer, shortName: Core.normText(m.shortName), note: m.note, updated: nowStr(), _new: true, _dirty: false, _deleted: false, _sel: false };
-      });
-      state.dirty = true;
-    }
-    setSync('local', '离线模式（' + ((err && err.message) || '云端不可用') + '）');
+    cloudErr = isOriginBlock
+      ? ((err && err.code === 'origin') ? '域名不在云端允许列表' : '无法连接云端（域名受限或网络不通）')
+      : ('云端读取失败' + (emsg ? '（' + emsg + '）' : ''));
+    state.cloudBlocked = true;
+    state.cloudBlockedAt = Date.now();
+    showCloudBanner(true);
+    setSync('local', '云端不可达 · 改动只存本机');
+    return initFromPublished(local);
   });
 }
 
@@ -16521,7 +16521,10 @@ function confirmUnmatchSpuConflict(list, onOk) {
 /* 保存未匹配补录单行（按 key）。
  * 开启「同 SPU 自动带出」时：同款号的其他待补录 SKU 会整组填入相同简称/全称/采购员
  * 并一次性落库（冲突行弹窗确认），然后统一刷新 + 自动推送云端。 */
-function saveUnmatchRowByKey(key) {
+function saveUnmatchRowByKey(key, opts) {
+  /* quiet=true：逐格输入/失焦时用，只落本地映射并排队自动保存，
+     不跑 runMatch/runCheck/refreshAll —— 那会重建输入框导致焦点丢失、输入被截断。 */
+  var quiet = !!(opts && opts.quiet);
   if (!key) return;
   var tb = unmatchPanelBody();
   if (!tb) return;
@@ -16618,19 +16621,22 @@ function saveUnmatchRowByKey(key) {
     saveLocalMap();
     /* 先通知待下单模块移除已补录 SKU（改 __wkPendingSkus），再刷新面板，
        否则刚保存的行会残留在补录列表里，看起来像「填了没保存」。 */
-    plan.forEach(function (p) {
-      if (window.__wkOnMappingSaved) window.__wkOnMappingSaved(Core.normSKU(p.k), p.sn || '', p.sup || '', p.buy || '');
-    });
-    runMatch(); runCheck();
-    refreshAll();
-    /* 抽屉开着时立即重绘：补录后该 SKU 要当场从「未匹配」挪到「已匹配」 */
-    try {
-      var _dr = document.getElementById('wk_trend_drawer');
-      if (_dr && _dr.classList.contains('open') && typeof renderWkTrendDrawerBody === 'function') {
-        renderWkTrendDrawerBody();
-      }
-    } catch (eRedraw) {}
+    if (!quiet) {
+      plan.forEach(function (p) {
+        if (window.__wkOnMappingSaved) window.__wkOnMappingSaved(Core.normSKU(p.k), p.sn || '', p.sup || '', p.buy || '');
+      });
+      runMatch(); runCheck();
+      refreshAll();
+      /* 抽屉开着时立即重绘：补录后该 SKU 要当场从「未匹配」挪到「已匹配」 */
+      try {
+        var _dr = document.getElementById('wk_trend_drawer');
+        if (_dr && _dr.classList.contains('open') && typeof renderWkTrendDrawerBody === 'function') {
+          renderWkTrendDrawerBody();
+        }
+      } catch (eRedraw) {}
+    }
     scheduleUnmatchAutoSave();
+    if (quiet) return;
     if (bySpu) {
       var extra = plan.length - 1 - conflictSkipped;
       var tail = conflictSkipped ? '，跳过冲突 ' + conflictSkipped + ' 行' : '';
@@ -16777,7 +16783,11 @@ function renderUnmatchPanel() {
           if (next) next.focus();
         }
       };
-      inp.onblur = function () { saveUnmatchRowByKey(k); };
+      inp.onblur = function () {
+        /* 防抖：连续 Tab/输入时不重建 DOM，500ms 静默后再落本地数据 */
+        clearTimeout(inp._quietSaveTimer);
+        inp._quietSaveTimer = setTimeout(function () { saveUnmatchRowByKey(k, { quiet: true }); }, 500);
+      };
       td.appendChild(inp); tr.appendChild(td);
     });
     tb.appendChild(tr);
@@ -16814,7 +16824,7 @@ function renderUnmatchPanel() {
         var iN = trEl.querySelector('input[data-f="supplier"]'); iN.value = it.sup || '';
         var iB = trEl.querySelector('input[data-f="buyer"]'); iB.value = it.buyer || '';
         pop2.remove();
-        saveUnmatchRowByKey(key);
+        saveUnmatchRowByKey(key, { quiet: true });
       };
       pop2.appendChild(opt);
     });
@@ -19794,7 +19804,17 @@ window.__core = {
   var WK_PANEL = null;
   var WK_SEL = {};            // { "doc|sku": true }
   var WK_DATE = { from:'', to:'' };   // 创建日期区间（按申请单创建日期）
-  var LOCAL_MAP = {};         // { sku: {short, name, buyer} }
+  var LOCAL_MAP = {};         // { "<批次>|<sku>": {short, name, buyer} }
+  /* 本机临时指定只作用于「当前创建日期筛选批次」：
+     - 不写映射表（state.mapping），不上传云端
+     - 改动/清除日期筛选后自动失效，后续批次不受影响
+     - 批次串 = WK_DATE.from ~ WK_DATE.to */
+  function wkTmpBatch(){ return String(WK_DATE.from||'') + '~' + String(WK_DATE.to||''); }
+  function wkTmpKey(sku){ return wkTmpBatch() + '|' + String(sku||''); }
+  function wkTmpSku(key){
+    var k = String(key||''), i = k.indexOf('|');
+    return i < 0 ? '' : k.slice(i+1);
+  }
   var WK_BUYER_AGG = {};      // 最新一次采购员汇总（供下钻明细）
   var WKS_Q = '';             // 统计汇总的搜索词（只影响统计汇总表）
   var WK_DETAIL = null;       // 当前打开的详情小窗（供应商下钻刷新用）
@@ -19858,6 +19878,8 @@ window.__core = {
 
   function loadLocal(){
     try{ LOCAL_MAP = JSON.parse(localStorage.getItem(LS_KEY)||'{}') || {}; }catch(e){ LOCAL_MAP = {}; }
+    /* 旧版本按纯 SKU 存的临时指定没有批次边界，直接丢弃，避免继续影响后续数据 */
+    Object.keys(LOCAL_MAP).forEach(function(k){ if (k.indexOf('|') < 0) delete LOCAL_MAP[k]; });
   }
   function saveLocal(){
     try{ localStorage.setItem(LS_KEY, JSON.stringify(LOCAL_MAP)); }catch(e){}
@@ -19898,7 +19920,7 @@ window.__core = {
     });
 
     if(short || buyer){
-      var key = rawSku || normKey;
+      var key = wkTmpKey(rawSku || normKey);
       var cur = LOCAL_MAP[key] || {};
       if(short){ cur.short = short; cur.name = name || short; }
       if(buyer){ cur.buyer = buyer; }
@@ -19975,12 +19997,14 @@ window.__core = {
     WK_RAW.forEach(function(s){
       (s.items||[]).forEach(function(it){
         if(!inRange(it.date)) return;
-        var ov = LOCAL_MAP[it.sku];
-        /* 优先级：映射表（单一事实源）> 本机临时指定/补录 > 申请单源数据 */
+        var ov = LOCAL_MAP[wkTmpKey(it.sku)];
+        /* 优先级：本机临时指定/补录 > 映射表 > 申请单源数据。
+           原先把映射表放在前面，导致「指定供应商」填完后被映射表盖回旧值，
+           表现为「填了没变化」；临时调整必须立即生效。 */
         var mv = mainMapped(it.sku);
-        var short = (mv && mv.short) ? mv.short : (ov ? ov.short : s.short);
+        var short = (ov && ov.short) ? ov.short : ((mv && mv.short) ? mv.short : s.short);
         if (!short && mv && mv.name) short = mv.name;      // 只填了全称没填简称
-        var buyer = (mv && mv.buyer) ? mv.buyer : ((ov && ov.buyer) ? ov.buyer : it.buyer);
+        var buyer = (ov && ov.buyer) ? ov.buyer : ((mv && mv.buyer) ? mv.buyer : it.buyer);
         var meta = base[short] || {name:(mv&&mv.name)||(ov&&ov.name)||short, core:false, pending:short==='待填写'};
         var g = groups[short];
         if(!g){
@@ -20206,9 +20230,9 @@ window.__core = {
   }
   var wkTrendCurSpu = '';   // 第二层：当前下钻的 SPU（空 = 第一层 SPU 汇总表）
   var SPU_HEAD_HTML = '<tr>'
-    + '<th style="width:82px"><button type="button" class="wk-facet-btn" data-f="spu">SPU<b class="wk-caret">▾</b></button></th>'
-    + '<th style="width:104px"><button type="button" class="wk-facet-btn" data-f="qty">待下单量<b class="wk-caret">▾</b></button></th>'
+    + '<th style="width:96px"><button type="button" class="wk-facet-btn" data-f="spu">SPU<b class="wk-caret">▾</b></button></th>'
     + '<th style="width:17%"><button type="button" class="wk-facet-btn" data-f="name">物料名称<b class="wk-caret">▾</b></button></th>'
+    + '<th style="width:104px"><button type="button" class="wk-facet-btn" data-f="qty">待下单量<b class="wk-caret">▾</b></button></th>'
     + '<th style="width:88px"><button type="button" class="wk-facet-btn" data-f="buyer">采购员<b class="wk-caret">▾</b></button></th>'
     + '<th style="width:22%"><button type="button" class="wk-facet-btn" data-f="sup">供应商<b class="wk-caret">▾</b></button></th>'
     + '<th style="width:104px"><button type="button" class="wk-facet-btn" data-f="mark">标记<b class="wk-caret">▾</b></button></th>'
@@ -20332,8 +20356,8 @@ window.__core = {
         + (nVar ? '<span class="wk-rmk wk-rmk-var">新变体 '+nVar+'</span>' : '');
       return '<tr class="wk-row wk-spu-row" data-spu="'+esc(k)+'" style="cursor:pointer" title="点击查看该 SPU 的 SKU 明细">'
         + '<td><span class="wk-spu-cell" title="SPU '+esc(k)+'">'+esc(k)+'</span></td>'
-        + '<td style="text-align:right"><span class="wk-qty-strong">'+nf(g.qty)+'</span></td>'
         + '<td title="'+esc(nm)+'">'+esc(nm)+'</td>'
+        + '<td style="text-align:right"><span class="wk-qty-strong">'+nf(g.qty)+'</span></td>'
         + '<td>'+esc(names(g.buyers))+'</td>'
         + '<td>'+esc(names(g.sups))+(un?' <span style="color:#C0392B;font-size:11.5px">含未匹配'+un+'</span>':'')+'</td>'
         + '<td>'+(mark || '<span style="color:#9AA5AF">—</span>')+'</td>'
@@ -20826,7 +20850,7 @@ window.__core = {
     if(!skuList.length) return;
     pickSupplier('指定供应商', '将把 '+rows+' 行 / '+skuList.length+' 个 SKU（合计 '+nf(qty)+' 件）归到所选供应商', anchor,
       function(short, name){
-        skuList.forEach(function(sk){ LOCAL_MAP[sk] = {short:short, name:name}; });
+        skuList.forEach(function(sk){ LOCAL_MAP[wkTmpKey(sk)] = {short:short, name:name}; });
         saveLocal(); rebuild(); WK_SEL = {}; updateSelBar(); wkRender();
       });
   }
@@ -20890,9 +20914,9 @@ window.__core = {
     lb.textContent = (headTitle || '') + ' 点 SPU 行查看该款 SKU 明细';
     bar.appendChild(lb); bd.appendChild(bar);
     var tw = document.createElement('div'); tw.className = 'tw';
-    tw.innerHTML = '<table class="wk wk-spu-level"><thead><tr><th style="width:82px">SPU</th>'
-      + '<th style="text-align:right;width:104px">待下单量</th>'
+    tw.innerHTML = '<table class="wk wk-spu-level"><thead><tr><th style="width:96px">SPU</th>'
       + '<th style="width:150px">物料名称</th>'
+      + '<th style="text-align:right;width:104px">待下单量</th>'
       + '<th style="width:96px">采购员</th><th>供应商</th>'
       + '<th style="text-align:right;width:64px">SKU 数</th>'
       + '<th style="text-align:right;width:56px">行数</th>'
@@ -20907,8 +20931,8 @@ window.__core = {
           var sn = sup.name || sup.short || '—';
           return '<tr class="wk-row wk-spu-row" data-spu="'+esc(k)+'" style="cursor:pointer" title="点击查看该 SPU 的 SKU 明细">'
             + '<td><span class="wk-spu-cell" title="SPU '+esc(k)+'">'+esc(k)+'</span></td>'
-            + '<td style="text-align:right"><span class="wk-qty-strong">'+nf(g.qty)+'</span></td>'
             + '<td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(nm)+'</td>'
+            + '<td style="text-align:right"><span class="wk-qty-strong">'+nf(g.qty)+'</span></td>'
             + '<td>'+esc(bl)+'</td>'
             + '<td>'+esc(sn)+'</td>'
             + '<td style="text-align:right;font-variant-numeric:tabular-nums">'+Object.keys(g.skus).length+'</td>'
@@ -21063,14 +21087,14 @@ window.__core = {
   /* 数据准备：受当前创建日期 / 核心·普通 / 搜索筛选影响（与页面所见一致），阈值不影响导出 */
   function wkExportRows(){
     var list = scopeList();
-    /* 列序按业务要求：申请单号 → 物料编码 → SPU → 规格型号 → 创建日期 → 数量 → 采购员 → 供应商 → 运营 → 备注 */
-    var rows1 = [['申请单号','物料编码','SPU','规格型号','创建日期','数量','采购员','供应商','运营名称','备注']];
+    /* 列序按业务要求：申请单号 → 物料编码 → SPU → 规格型号 → 创建日期 → 数量 → 采购员 → 供应商 → 运营 → 指定货期 → 备注 */
+    var rows1 = [['申请单号','物料编码','SPU','规格型号','创建日期','数量','采购员','供应商','运营名称','指定货期','备注']];
     var agg = {};
     list.forEach(function(g){
       var supName = g.pending ? '待填写' : (g.name || g.short);
       (g.items||[]).forEach(function(it){
         rows1.push([it.doc||'', it.sku||'', it.spu||'', it.spec||'', it.date||'', Number(it.qty)||0,
-          it.buyer||'', supName, it.ling||'', it.remark||'']);
+          it.buyer||'', supName, it.ling||'', it.expect||'', it.remark||'']);
       });
       agg[supName] = (agg[supName]||0) + (g.plan||0);
     });
@@ -21156,7 +21180,7 @@ window.__core = {
     var out;
     try {
       out = Core.buildXLSXBook([
-        { name:'下单明细',       data:d.rows1,  cols:[18,18,7,28,11,9,9,30,10,14] },
+        { name:'下单明细',       data:d.rows1,  cols:[18,18,7,28,11,9,9,30,10,14,14] },
         { name:'供应商汇总',     data:d.rows2,  cols:[32,12] },
         { name:'SKU映射表',      data:mapRows,  cols:[20,10,32,9,10,17] },
         { name:'历史未下单明细', data:chkRows,  cols:[22,18,7,11,9,9,10,9,30,10,9] }
@@ -21406,7 +21430,7 @@ window.__core = {
           WK.suppliers.forEach(function(s){
             s.items.forEach(function(it){ if(keys.indexOf(rowKey(it))>=0 && it.sku) skus[it.sku]=1; });
           });
-          Object.keys(skus).forEach(function(sk){ LOCAL_MAP[sk] = {short:p[0], name:p[1]}; });
+          Object.keys(skus).forEach(function(sk){ LOCAL_MAP[wkTmpKey(sk)] = {short:p[0], name:p[1]}; });
           saveLocal(); rebuild(); WK_SEL = {}; wkRender(); fillAssignSelect();
         };
       }
@@ -21424,8 +21448,10 @@ window.__core = {
               bySku[it.sku] = [it.sku, s.name, (it.buyer||''), s.short];
             });
           });
-          Object.keys(LOCAL_MAP).forEach(function(sk){
-            var v = LOCAL_MAP[sk];
+          var _bk = wkTmpBatch() + '|';
+          Object.keys(LOCAL_MAP).forEach(function(k){
+            if (k.indexOf(_bk) !== 0) return;   /* 只导出当前批次的临时指定 */
+            var sk = wkTmpSku(k), v = LOCAL_MAP[k];
             bySku[sk] = [sk, v.name, '', v.short];
           });
           var arr = Object.keys(bySku).map(function(k){ return bySku[k]; });
@@ -21439,8 +21465,10 @@ window.__core = {
       var resetBtn = document.getElementById('btnWkMapReset');
       if(resetBtn){
         resetBtn.onclick = function(){
-          if(!confirm('清除本机所有临时指定的供应商？')) return;
-          LOCAL_MAP = {}; saveLocal(); rebuild(); wkRender(); fillAssignSelect();
+          if(!confirm('清除当前日期批次的临时指定供应商？')) return;
+          var _bk = wkTmpBatch() + '|';
+          Object.keys(LOCAL_MAP).forEach(function(k){ if (k.indexOf(_bk) === 0) delete LOCAL_MAP[k]; });
+          saveLocal(); rebuild(); wkRender(); fillAssignSelect();
         };
       }
       document.addEventListener('click', function(){ if(WK_PANEL) closePanel(); });

@@ -22,6 +22,8 @@ function boot(mode) {
     beforeParse(w) {
       w.fetch = (url, init = {}) => {
         if (mode === 'cors') return Promise.reject(new TypeError('Failed to fetch'));
+        /* token 失效等非 origin 错误：也必须回退发布映射，不能只留 5 条 DEMO */
+        if (mode === 'token') return Promise.reject(new Error('ACCESS_TOKEN_INVALID'));
         const h = new Headers(init.headers || {});
         h.set('Origin', 'https://yikeqingsongguo.github.io');
         return globalThis.fetch(url, { ...init, headers: h });
@@ -58,8 +60,10 @@ async function scenario(mode, label) {
   A(/云端不可达/.test(syncTxt), '[' + label + '] 状态条：' + syncTxt);
 
   st.mapping[0].buyer = '测试采购员Z';
-  st.mapping[0]._dirty = true;
-  await t.saveMapping(true);
+  /* 发布映射行 rid 为空：按 saveMapping 的待传判定要用 _new，不能用 _dirty */
+  st.mapping[0]._new = true;
+  /* silent=true 会刻意不弹 toast；这里要验证提示文案，用非静默保存 */
+  await t.saveMapping(false);
   await sleep(300);
   const toastTxt = w.document.getElementById('toast').textContent;
   A(/未上传云端/.test(toastTxt), '[' + label + '] 保存提示含「未上传云端」');
@@ -70,6 +74,7 @@ async function scenario(mode, label) {
 (async () => {
   await scenario('server', '服务端 403');
   await scenario('cors', '浏览器跨域拦截');
+  await scenario('token', '云端 token 失效');
   console.log('\n==== ' + (fail === 0 ? 'ALL PASS' : 'FAILED') + ' ==== ' + pass + ' 通过 / ' + fail + ' 失败');
   process.exit(fail === 0 ? 0 : 1);
 })();

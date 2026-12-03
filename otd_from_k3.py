@@ -70,7 +70,7 @@ def _period_of(asof_end):
     return "%d-%02d" % (d.year, d.month), "%d年%d月" % (d.year, d.month)
 
 
-def build_otd_from_k3(live_path=LIVE_PATH, rows_path=ROWS_PATH):
+def _build_period(live_path, rows_path):
     """返回与旧 otd.build_otd 兼容的 dict；数据不可用时抛异常（由调用方记录 otd_error）。"""
     if not os.path.exists(live_path):
         raise FileNotFoundError("缺少 k3_live.json（先跑 build_k3live.py）")
@@ -177,20 +177,7 @@ def build_otd_from_k3(live_path=LIVE_PATH, rows_path=ROWS_PATH):
     period, label = _period_of(end)
     whitelist = [b["name"] for b in (k3.get("buyers") or [])]
 
-    return {
-        "updated_at": k3.get("generated_at") or "",
-        "source_recv": "k3_live.json + q2_rows.json（skill judge_std）",
-        "source_po_full": "",
-        "metric": "judge_std_ontime_ratio",
-        "metric_label": METRIC_LABEL,
-        "metric_formula": METRIC_FORMULA,
-        "vmi_filter_enabled": False,
-        "creator_whitelist": whitelist,
-        "excluded_creators": [],
-        "supplier_pool": len(suppliers),
-        "receipt_window_start": start,
-        "default_period": str(period),
-        "periods": [{
+    period_obj = {
             "period": str(period),
             "label": label,
             "valid": True,
@@ -217,25 +204,71 @@ def build_otd_from_k3(live_path=LIVE_PATH, rows_path=ROWS_PATH):
             "missing": [],
             "unknown_missing": [],
             "excluded_known": [],
-            "blocked": False,
-        }],
+        "blocked": False,
+        "creator_whitelist": whitelist,
+    }
+    return period_obj, k3, whitelist
+
+
+# 多期数据源：当月为 build_k3live.py 最新产出，其余为已归档月份快照。
+# 新增月份只需在这里加一行，页面月份切换会自动出现。
+SOURCES = [
+    (LIVE_PATH, ROWS_PATH),
+    (os.path.join(K3_DIR, "k3_live_202611.json"), os.path.join(K3_DIR, "q2_rows_202611.json")),
+]
+
+
+def build_otd_from_k3():
+    """组装多期准交率数据；月份倒序（最新在前），默认显示最新月份。"""
+    periods, whitelist_all, generated = [], [], ""
+    seen = set()
+    for live, rows in SOURCES:
+        if not os.path.exists(live) or not os.path.exists(rows):
+            print("[otd_from_k3] 跳过缺失数据源：%s / %s" % (live, rows))
+            continue
+        po, k3, whitelist = _build_period(live, rows)
+        if po["period"] in seen:
+            print("[otd_from_k3] 跳过重复月份：%s" % po["period"])
+            continue
+        seen.add(po["period"])
+        periods.append(po)
+        for name in whitelist:
+            if name not in whitelist_all:
+                whitelist_all.append(name)
+        if not generated:
+            generated = k3.get("generated_at") or ""
+    periods.sort(key=lambda x: x["period"], reverse=True)
+    if not periods:
+        raise RuntimeError("没有任何可用的准交率数据源（k3_live*.json / q2_rows*.json 均缺失）")
+    return {
+        "updated_at": generated,
+        "source_recv": "k3_live*.json + q2_rows*.json（skill judge_std）",
+        "source_po_full": "",
+        "metric": "judge_std_ontime_ratio",
+        "metric_label": METRIC_LABEL,
+        "metric_formula": METRIC_FORMULA,
+        "vmi_filter_enabled": False,
+        "creator_whitelist": whitelist_all,
+        "excluded_creators": [],
+        "supplier_pool": max(len(p["suppliers"]) for p in periods),
+        "receipt_window_start": periods[-1]["checks"]["window_start"],
+        "default_period": periods[0]["period"],
+        "periods": periods,
     }
 
 
 if __name__ == "__main__":
     o = build_otd_from_k3()
-    p = o["periods"][0]
-    ov = p["overall"]
-    print("区间 %s ~ %s" % (p["checks"]["window_start"], p["checks"]["window_end"]))
-    print("整体准交率 %.2f%%  准交 %s / 分母 %s  (%d 行，逾期 %d 行)" % (
-        ov["rate"], format(int(ov["ontime"]), ","), format(int(ov["recv_qty"]), ","),
-        ov["rows"], ov["late_rows"]))
-    print("供应商 %d 家 · 采购员 %d 人 · 明细 %d 行 · 逐日 %d 天" % (
-        len(p["suppliers"]), len(p["buyers"]), len(p["order_details"]), len(p["trend"])))
-    print("对账：", "通过" if p["checks"]["consistent"] else "；".join(p["checks"]["warnings"]))
-    print("\nTOP8 供应商：")
-    for x in p["suppliers"][:8]:
-        print("  %-6s %8s 件  %6.2f%%" % (x["name"], format(int(x["recv_qty"]), ","), x["rate"]))
-    print("\n采购员：")
-    for x in p["buyers"]:
-        print("  %-6s %8s 件  %6.2f%%" % (x["name"], format(int(x["recv_qty"]), ","), x["rate"]))
+    for p in o["periods"]:
+        ov = p["overall"]
+        print("\n=== %s ===" % p["label"])
+        print("区间 %s ~ %s" % (p["checks"]["window_start"], p["checks"]["window_end"]))
+        print("整体准交率 %.2f%%  准交 %s / 分母 %s  (%d 行，逾期 %d 行)" % (
+            ov["rate"], format(int(ov["ontime"]), ","), format(int(ov["recv_qty"]), ","),
+            ov["rows"], ov["late_rows"]))
+        print("供应商 %d 家 · 采购员 %d 人 · 明细 %d 行 · 逐日 %d 天" % (
+            len(p["suppliers"]), len(p["buyers"]), len(p["order_details"]), len(p["trend"])))
+        print("对账：", "通过" if p["checks"]["consistent"] else "；".join(p["checks"]["warnings"]))
+        print("TOP5 供应商：")
+        for x in p["suppliers"][:5]:
+            print("  %-6s %8s 件  %6.2f%%" % (x["name"], format(int(x["recv_qty"]), ","), x["rate"]))

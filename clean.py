@@ -108,11 +108,16 @@ def spu_of(material_code):
 
 
 def fmt_date(v):
-    """④ 交货日期归一化为 YYYY-M-D；无法解析返回 None"""
+    """④ 交货日期归一化为标准 YYYY-MM-DD（月日补零）；无法解析返回 None
+
+    必须补零：总览「近 14 天交付节奏」用 homeDayKey() 生成 YYYY-MM-DD 做 key
+    查 byDay，旧版输出 YYYY-M-D（如 2026-12-2）会全部对不上，只有 10 号以后
+    两位数的日期侥幸能显示。
+    """
     if v is None or (isinstance(v, str) and v.strip() == ""):
         return None
     if isinstance(v, (dt.datetime, dt.date)):
-        return f"{v.year}-{v.month}-{v.day}"
+        return f"{v.year:04d}-{v.month:02d}-{v.day:02d}"
     s = str(v).strip().replace(" 00:00:00", "").replace(" 00:00", "")
     # 形如 2026/10/6 或 2026-10-06
     for sep in ("/", "-", "."):
@@ -121,7 +126,7 @@ def fmt_date(v):
             if len(parts) >= 3:
                 try:
                     y, m, d = int(parts[0]), int(parts[1]), int(parts[2][:2])
-                    return f"{y}-{m}-{d}"
+                    return f"{y:04d}-{m:02d}-{d:02d}"
                 except ValueError:
                     pass
     return None
@@ -505,16 +510,16 @@ def clean():
     print(f"Σ采购数量={sum_po:,.0f}  Σ已收料={sum_rec:,.0f}  Σ剩余收料={sum_rem:,.0f}")
 
     if otd:
-        _d = otd["periods"][-1]
-        _k = _d.get("checks") or {}
-        print(f"准交率[{_d['period']}] 标准时效口径: {_d['overall']['rate']}%  "
-              f"准交 {_d['overall']['ontime']:,.0f} / 分母 {_d['overall']['recv_qty']:,.0f}  "
-              f"{_k.get('rows', 0)} 行  "
-              + ("对账通过" if _k.get("consistent") else "⚠️ 对账不一致"))
-        for _w in (_k.get("warnings") or []):
-            print("   ⚠️ " + _w)
+        for _d in otd["periods"]:
+            _k = _d.get("checks") or {}
+            print(f"准交率[{_d['period']}] 标准时效口径: {_d['overall']['rate']}%  "
+                  f"准交 {_d['overall']['ontime']:,.0f} / 分母 {_d['overall']['recv_qty']:,.0f}  "
+                  f"{_k.get('rows', 0)} 行  "
+                  + ("对账通过" if _k.get("consistent") else "⚠️ 对账不一致"))
+            for _w in (_k.get("warnings") or []):
+                print("   ⚠️ " + _w)
     else:
-        print("准交率: 未生成（缺 k3_live.json / q2_rows.json，或 build_k3live.py 未运行）")
+        print("准交率: 未生成（缺 k3_live*.json / q2_rows*.json，或 build_k3live.py 未运行）")
 
     print("=== 自检：与源表「合计」行比对 ===")
     if not erp_total:
