@@ -1,0 +1,14 @@
+{
+  "version": "2.6.2",
+  "date": "2026-12-03",
+  "type": "patch",
+  "title": "修复云端回退与SPU明细列序字号",
+  "description": "云端任意失败均回退发布映射；删除历史DEMO缓存；供应商/采购员SPU下钻列序改为SPU、物料名称、待下单量；SPU改21px细框纯文字，全站同步。",
+  "reason": "刷新后出现1246条误判未匹配，根因是非origin云端错误只落5条DEMO；灰底标签挤占列宽导致数字显小。",
+  "impact": "console/index.html、headless_test.js、CHANGELOG.md、docs/交付文档.md；未改数据口径；本地发布包已同步。",
+  "data_updated_at": "2026-12-03 16:16",
+  "parent_version": "v2.6.1",
+  "page_file": "index.html",
+  "author": "RE",
+  "created_at": "2026-12-03 16:40:25"
+}
