@@ -32,3 +32,4 @@
 | 2.6.0 | 2026-11-20 | 功能/较大改动 | 准交率页改用 skill 口径，全站数据源统一           | -                                                                                                                                                                                                                        | [2.6.0](versions/v2.6.0_2026-11-20) |
 | 2.6.1 | 2026-12-03 | 小修/微调 | 修复云端回退与SPU明细列序字号 | console/index.html、headless_test.js、CHANGELOG.md、docs/交付文档.md；未改数据口径；本地发布包已同步。 | [2.6.1](versions/v2.6.1_2026-12-03) |
 | 2.6.2 | 2026-12-03 | 小修/微调 | 修复云端回退与SPU明细列序字号 | console/index.html、headless_test.js、CHANGELOG.md、docs/交付文档.md；未改数据口径；本地发布包已同步。 | [2.6.2](versions/v2.6.2_2026-12-03) |
+| 2.7.0 | 2026-12-07 | 功能/较大改动 | 首页本周应交新品与GitHub数据后端 | index.template.html、index.html、console/index.html、clean.py、data.json、CHANGELOG、交付文档；数据口径新增po_date，未改历史月份口径。 | [2.7.0](versions/v2.7.0_2026-12-07) |
