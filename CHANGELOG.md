@@ -9,6 +9,52 @@
 
 ---
 
+## v2.8.0 · 2026-12-07
+
+### 首页「今日待办」改为「本周应交新品」
+- 口径：自然周（周一 00:00 ~ 周日 23:59），取 `timing` 含「新品」且 `remain>0`、
+  未业务关闭的订单；`delivery <= 本周日` 即纳入，因此**含历史逾期未交新品**。
+- 展示：五列 **新品SPU / 标签 / 供应商 / 采购单号 / 交货日期**；标签拆成「待交」「逾期」两类，
+  顶部两个按钮可点击筛选（再点一次恢复全部）；供应商按简称去重合并，单号/日期多值时合并展示。
+- 点击 SPU 行打开抽屉：列序按参考表改为 **采购员、物料名称、规格型号、SKU、采购数量、已收、剩余、
+  订单交货**，删除「状态」列；KPI 为应交数量/采购数量/已收料/逾期行。
+- 数据层：`clean.py` 从源表「采购日期」新增 `po_date` 字段；订单行带上采购日期。
+- 简称：新增 `广州佐罗皮具有限公司 → 佐罗`、`广州中业裕源皮具实业有限公司 → 中业裕源`。
+
+### 修复
+- 首页新品过滤曾用 `close_status.indexOf('关闭')`，把「未关闭」也误杀，导致 0 行；
+  改为只排除「已关闭」。
+
+---
+
+## v2.6.4 · 2026-12-07（本地，未发布）
+
+### 修复：映射表已填，未填写补录仍显示该 SKU
+- 根因：`allUnmatchKeys()` 无条件把 `weekly.json` 的 `pending_skus`（构建时快照）并入补录列表，
+  没有用**当前映射表**再过滤；补录行输入框也没有按映射回填，看起来像「填了没生效」。
+- 修复：`allUnmatchKeys()` 用 `Core.lookupSKU` 按当前映射判断，已有供应商的 SKU 直接排除；
+  `renderUnmatchPanel()` 按映射回填简称/全称/采购员/备注；步骤条 badge 改用同一口径。
+- 回归：新增 `_test_unmatch_mapped.js` 6 项；`_test_unmatch.js` 改为动态选同款号对，不再写死旧 SKU；
+  headless / origin-block / GitHub Worker 全部通过。
+
+---
+
+## v2.6.3 · 2026-12-04（本地，未发布）
+
+### 纯 GitHub 数据后端（可选，避免 WorkBuddy 云资源点消耗）
+- 新增 `github-worker/index.js` + `wrangler.toml`：Cloudflare Worker 代理 GitHub Contents /
+  Git Data API，token 只放 Worker Secrets；`/all` 读映射与报价，`/commit` 用 Git Data API
+  原子提交两个文件，避免逐行 commit。
+- `console/index.html` 新增 `GH_CFG`：`ghMode()` 开启后 `initMapping()` / `saveMapping()` /
+  `fetchCloudMap()` 全部走 Worker，不再调用 WorkBuddy 云服务。
+- 保存改为整表快照一次提交；主价仍按 `priceSupplier` 归属，异家报价进备选，口径不变。
+- Worker 失败自动回退 `map.json` / `BUNDLED_MAP`（只读 + 本机改动），不会把页面卡死。
+- 配置方式：`localStorage.setItem('wb_purch_gh_worker','https://<worker>/')`；
+  可选 `wb_purch_gh_key` 对应 Worker Secret `WRITE_KEY`；也可用 `?ghworker=` 临时指定。
+- 回归：`_test_github_worker.js` 12 项全绿；Worker 自身的 `/all` 与原子 `/commit` 已 mock 验证。
+
+---
+
 ## v2.6.2 · 2026-12-03
 
 ### 修复：刷新后「未匹配补录 1246 条」

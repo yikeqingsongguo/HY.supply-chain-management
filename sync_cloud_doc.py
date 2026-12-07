@@ -27,10 +27,15 @@ DOC = ROOT / "docs" / "交付文档.md"
 NODE_ID = "5BAUBU1Jd94bijxJ08gcYW"
 SPACE_ID = "6bNhbSXRLfS3QH0xBPp2g6"
 
-SKILL_DOC_DIR = Path(
-    r"C:/Users/admin/AppData/Local/Programs/WorkBuddy/resources/app.asar.unpacked"
-    r"/resources/plugins/workbuddy-builtin/skills/library/doc"
-)
+_CANDIDATES = [
+    # 5.11.3 仍支持 --node-block-id / --confirm-overwrite（全量覆盖既有文档）
+    Path(r"C:/Users/admin/.workbuddy/plugins/cache/workbuddy-builtin/skill-library/5.11.3-wb.43806934.gecace0f7.ha395516167d4/doc"),
+    Path(r"C:/Users/admin/.workbuddy/plugins/cache/workbuddy-builtin/skill-library/5.12.2-wb.45342917.g0e4e9c68.hc2604718a5bc/doc"),
+    Path(r"C:/Users/admin/.workbuddy/plugins/marketplaces/workbuddy-builtin/skills/library/doc"),
+    Path(r"C:/Users/admin/AppData/Local/Programs/WorkBuddy/resources/app.asar.unpacked"
+         r"/resources/plugins/workbuddy-builtin/skills/library/doc"),
+]
+SKILL_DOC_DIR = next((p for p in _CANDIDATES if (p / "create_doc.py").exists()), _CANDIDATES[0])
 CREATE = SKILL_DOC_DIR / "create_doc.py"
 
 

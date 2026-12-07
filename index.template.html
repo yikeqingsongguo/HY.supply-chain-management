@@ -245,6 +245,33 @@
   .home-todo-i .n{font-size:13px;font-weight:900;color:#0B4F47;font-variant-numeric:tabular-nums;}
   .home-todo-i .go{font-size:12px;color:var(--accent);opacity:0;transition:opacity .18s;}
   .home-todo-i:hover .go{opacity:1;}
+  /* 本周应交新品：三列（SPU / 标签 / 供应商），行可点开明细 */
+  .home-new-sub{font-size:12px;color:var(--muted);font-weight:500;margin:-2px 0 8px;}
+  .home-new{display:flex;flex-direction:column;gap:6px;max-height:252px;overflow:auto;}
+  .home-new-tabs{display:flex;gap:6px;margin:0 0 6px;flex:none;}
+  .home-new-filter{border:1px solid rgba(214,236,231,.95);background:rgba(246,251,250,.92);
+    color:#3E5B57;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;
+    transition:all .16s ease-out;font-family:inherit;}
+  .home-new-filter b{font-variant-numeric:tabular-nums;margin-left:3px;}
+  .home-new-filter:hover{background:#fff;border-color:#9FDCCF;}
+  .home-new-filter.on{background:#0E9E8E;border-color:#0E9E8E;color:#fff;}
+  .home-new-filter.on.over{background:#E2554F;border-color:#E2554F;}
+  .home-new-head,.home-new-i{display:grid;grid-template-columns:64px 58px 84px minmax(0,1.25fr) 92px;gap:8px;align-items:center;}
+  .home-new-head{padding:0 10px 2px;font-size:11px;font-weight:700;color:var(--muted);}
+  .home-new-i{padding:8px 10px;border-radius:10px;cursor:pointer;background:rgba(246,251,250,.92);
+    border:1px solid rgba(214,236,231,.92);transition:all .16s ease-out;}
+  .home-new-i:hover{background:#fff;border-color:#9FDCCF;transform:translateX(3px);}
+  .home-new-spu{font-family:Calibri,"Microsoft YaHei",sans-serif;font-size:16px;font-weight:800;
+    color:#0B4F47;font-variant-numeric:normal;letter-spacing:0;}
+  .home-new-tag{display:inline-block;padding:1px 6px;border-radius:6px;font-size:11px;font-weight:700;
+    line-height:1.5;white-space:nowrap;text-align:center;}
+  .home-new-tag.wait{background:#E1F5EE;color:#0F6E56;}
+  .home-new-tag.over{background:#FCEBEB;color:#A32D2D;}
+  .home-new-sup,.home-new-doc{font-size:12.5px;font-weight:600;color:#24403C;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;}
+  .home-new-date{font-size:12px;color:#3E5B57;font-variant-numeric:tabular-nums;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;}
+  .home-new-empty{font-size:13px;color:var(--muted);padding:14px 10px;text-align:center;}
   .home-entry{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
   .home-entry-i{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;cursor:pointer;
     background:rgba(247,251,250,.92);border:1px solid rgba(216,236,232,.92);transition:all .2s ease-out;}
@@ -630,8 +657,9 @@
     </div>
 
     <div class="panel home-p-todo">
-      <h3>今日待办</h3>
-      <div class="home-todo" id="home_todo"></div>
+      <h3>本周应交新品</h3>
+      <div class="home-new-sub" id="home_new_sub">自然周（周一至周日）· 含逾期未交</div>
+      <div class="home-new" id="home_todo"></div>
     </div>
 
     <div class="panel home-p-top">
@@ -3048,19 +3076,105 @@
       homeCountUp(document.getElementById('hk4'), rate, '%', 1);
     }
 
-    // 待办
-    var todo=[];
-    if(odRows.length) todo.push({t:'跟进逾期订单', n:odRows.length+' 单', page:'overdue', hot:true});
-    var fillN=wk.filter(function(r){ return !r.supplier_short||r.supplier_short==='待填写'; }).length;
-    if(fillN) todo.push({t:'指定待填写 SKU 的供应商', n:fillN+' 个', href:'console/'});
-    if(rate && rate<85) todo.push({t:'准交率低于 85% 目标，安排复盘', n:rate.toFixed(1)+'%', page:'otd', hot:true});
-    todo.push({t:'核对本周排产与交期', n:(meta.expect_month||'') , page:'weekly'});
+    // 本周应交新品（自然周：周一 00:00 ~ 周日 23:59；含逾期未交）
+    var _today=new Date(); _today.setHours(0,0,0,0);
+    var _ws=new Date(_today); _ws.setDate(_today.getDate()-((_today.getDay()+6)%7));
+    var _we=new Date(_ws); _we.setDate(_ws.getDate()+6);
+    function _p2(n){ return n<10?'0'+n:''+n; }
+    function _ymd(d){ return d.getFullYear()+'-'+_p2(d.getMonth()+1)+'-'+_p2(d.getDate()); }
+    function _parseYmd(s){ var p=String(s||'').slice(0,10).split('-'); if(p.length!==3) return null;
+      var d=new Date(+p[0],+p[1]-1,+p[2]); return isNaN(d.getTime())?null:d; }
+    function _h(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    var _newMap={}, _newRowsN=0;
+    rows.forEach(function(r){
+      if(!r.spu) return;
+      if(String(r.timing||'').indexOf('新品')<0) return;
+      if(r.biz_closed) return;
+      if(String(r.close_status||'').indexOf('已关闭')>=0) return;
+      if(nv(r.remain)<=0) return;
+      var dd=_parseYmd(r.delivery);
+      if(!dd || dd>_we) return;                 // 只取本周日（含）之前：本周应交 + 已逾期
+      var g=_newMap[r.spu]||(_newMap[r.spu]={spu:r.spu,name:r.material_name||'',rows:[],sups:{},
+        docs:{},dates:{},overdue:0,minD:null,maxD:null});
+      g.rows.push(r); _newRowsN++;
+      if(r.supplier_short||r.supplier) g.sups[r.supplier_short||r.supplier]=1;
+      if(r.doc_no) g.docs[r.doc_no]=1;
+      if(r.delivery) g.dates[String(r.delivery).slice(0,10)]=1;
+      if(dd<_today) g.overdue++;
+      if(!g.minD || dd<g.minD) g.minD=dd;
+      if(!g.maxD || dd>g.maxD) g.maxD=dd;
+    });
+    var _newList=Object.keys(_newMap).map(function(k){ return _newMap[k]; })
+      .sort(function(a,b){ return (a.minD-b.minD) || String(a.spu).localeCompare(String(b.spu)); });
+    var _sub=document.getElementById('home_new_sub');
+    if(_sub) _sub.textContent='自然周 '+_ymd(_ws)+' ~ '+_ymd(_we)+' · 含逾期未交 · '
+      +_newList.length+' 款 / '+_newRowsN+' 行';
     var th=document.getElementById('home_todo');
     if(th){
-      th.innerHTML=todo.map(function(t){
-        return '<div class="home-todo-i'+(t.hot?' hot':'')+'" data-page="'+(t.page||'')+'" data-href="'+(t.href||'')+'" role="button" tabindex="0">'
-          +'<span class="hdot"></span><span class="t">'+t.t+'</span><span class="n">'+t.n+'</span><span class="go">进入 ›</span></div>';
-      }).join('');
+      th.__newMap=_newMap;
+      if(!th.__filter) th.__filter='all';
+      var _waitN=_newList.filter(function(g){ return !g.overdue; }).length;
+      var _overN=_newList.length-_waitN;
+      var _show=_newList.filter(function(g){
+        if(th.__filter==='wait') return !g.overdue;
+        if(th.__filter==='over') return !!g.overdue;
+        return true;
+      });
+      th.innerHTML='<div class="home-new-tabs">'
+          +'<button type="button" class="home-new-filter'+(th.__filter==='wait'?' on':'')+'" data-f="wait">待交 <b>'+_waitN+'</b></button>'
+          +'<button type="button" class="home-new-filter over'+(th.__filter==='over'?' on over':'')+'" data-f="over">逾期 <b>'+_overN+'</b></button>'
+        +'</div>'
+        +'<div class="home-new-head"><span>新品SPU</span><span>标签</span><span>供应商</span><span>采购单号</span><span>交货日期</span></div>'
+        +(_show.length ? _show.map(function(g){
+          var isOver=!!g.overdue;
+          var supNames=Object.keys(g.sups).join('、')||'—';
+          var docs=Object.keys(g.docs).sort();
+          var docText=docs.length<=2?docs.join('、'):(docs.slice(0,2).join('、')+' 等'+docs.length+'单');
+          var dates=Object.keys(g.dates).sort();
+          var dateText=dates.length? (dates.length===1?dates[0]:dates[0].slice(5)+'~'+dates[dates.length-1].slice(5)) : '—';
+          return '<div class="home-new-i" data-spu="'+_h(g.spu)+'" role="button" tabindex="0" title="点击查看 SPU '+_h(g.spu)+' 的 SKU 明细">'
+            +'<span class="home-new-spu">'+_h(g.spu)+'</span>'
+            +'<span><span class="home-new-tag '+(isOver?'over':'wait')+'">'+(isOver?'逾期':'待交')+'</span></span>'
+            +'<span class="home-new-sup" title="'+_h(supNames)+'">'+_h(supNames)+'</span>'
+            +'<span class="home-new-doc" title="'+_h(docs.join('、')||'—')+'">'+_h(docText||'—')+'</span>'
+            +'<span class="home-new-date" title="'+_h(dates.join('、')||'—')+'">'+_h(dateText)+'</span></div>';
+        }).join('') : '<div class="home-new-empty">'+(th.__filter==='over'?'没有逾期新品':'没有待交新品')+'</div>');
+      if(!th.__newBound){
+        th.__newBound=true;
+        th.addEventListener('click',function(e){
+          var fb=e.target.closest('.home-new-filter');
+          if(fb){
+            var f=fb.getAttribute('data-f');
+            th.__filter=(th.__filter===f?'all':f);
+            renderHome();
+            return;
+          }
+          var it=e.target.closest('.home-new-i'); if(!it) return;
+          var g=th.__newMap && th.__newMap[it.getAttribute('data-spu')];
+          if(!g) return;
+          var list=g.rows.slice().sort(function(a,b){
+            return String(a.delivery||'').localeCompare(String(b.delivery||''))
+              || String(a.material_code||'').localeCompare(String(b.material_code||''));
+          });
+          var cols=[
+            {label:'采购员',key:'buyer'},
+            {label:'物料名称',key:'material_name'},
+            {label:'规格型号',key:'spec'},
+            {label:'SKU',key:'material_code'},
+            {label:'采购数量',key:'po_qty',render:function(r){return fmt(nv(r.po_qty));}},
+            {label:'已收',key:'received',render:function(r){return fmt(nv(r.received));}},
+            {label:'剩余',key:'remain',render:function(r){return fmt(nv(r.remain));}},
+            {label:'订单交货',key:'delivery'}
+          ];
+          var po=0,rec=0,rem=0,od=0;
+          list.forEach(function(r){ po+=nv(r.po_qty); rec+=nv(r.received); rem+=nv(r.remain); if(nv(r.overdue_days)>0) od++; });
+          openDrawer('本周应交新品 · SPU '+g.spu, list, cols,
+            '自然周 <b>'+_ymd(_ws)+' ~ '+_ymd(_we)+'</b> ｜ 含逾期未交 ｜ '+_h(g.name),
+            '<b>总览</b> · 本周应交新品 · SPU '+_h(g.spu),
+            [['应交数量',rem],['采购数量',po],['已收料',rec],['逾期行',od]]);
+        });
+      }
     }
 
     // 模块入口

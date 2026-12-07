@@ -76,6 +76,11 @@ SHORT_OVERRIDE = {
     "广州市经纬革物科技有限公司": "经纬",
     "广州市艺杰皮具有限公司": "艺杰",
     "广州艺杰皮具有限公司": "艺杰",
+    # 2026-12-07 用户指定
+    "广州佐罗皮具有限公司": "佐罗",
+    "广州市佐罗皮具有限公司": "佐罗",
+    "广州中业裕源皮具实业有限公司": "中业裕源",
+    "广州市中业裕源皮具实业有限公司": "中业裕源",
 }
 
 
@@ -381,6 +386,8 @@ def clean():
         deliv_raw = g(r, "交货日期")
         deliv = parse_date(deliv_raw)
         deliv_str = fmt_date(deliv_raw)
+        # 采购日期：首页「本周应交新品」明细要显示采购单号 + 日期（源表列名「采购日期」）
+        po_date_str = fmt_date(g(r, "采购日期"))
 
         po_qty = to_num(g(r, "采购数量"))
         remain = to_num(g(r, "剩余收料数量"))
@@ -425,6 +432,7 @@ def clean():
             "received": ifx(received),
             "remain": ifx(remain),
             "delivery": deliv_str,
+            "po_date": po_date_str,
             "month": month_of(deliv),
             "pline": str(g(r, "产线标签") or "").strip() if g(r, "产线标签") else "",
             "timing": str(g(r, "时效标签") or "").strip() if g(r, "时效标签") else "",

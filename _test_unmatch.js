@@ -77,32 +77,42 @@ function fakeRow(doc, sku, spu, shortVal) {
   A(!!spuCb0 && spuCb0.checked, '存在「同款号自动带出」开关且默认勾选');
 
   const keys = Array.prototype.map.call(w.document.querySelectorAll('#unmatchTable input[data-f="short"]'), i => i.dataset.k);
-  A(keys.indexOf('VYWB6115LKP1M') >= 0 && keys.indexOf('VYWB6115LKP2M') >= 0, '待补录列表包含同款号对 VYWB6115LKP1M / VYWB6115LKP2M');
-
   const kdCells = Array.prototype.map.call(w.document.querySelectorAll('#unmatchTable .unmatch-spu-cell'), s => s.textContent);
-  A(kdCells.filter(x => x === '6115').length >= 2, '款号列正确显示 6115（' + kdCells.join(',') + '）');
+  const groups = {};
+  keys.forEach((k, i) => { const kd = kdCells[i]; if (kd) (groups[kd] = groups[kd] || []).push(k); });
+  const pairKd = Object.keys(groups).find(kd => groups[kd].length >= 2);
+  const k1 = pairKd ? groups[pairKd][0] : '';
+  const k2 = pairKd ? groups[pairKd][1] : '';
+  A(!!pairKd, '待补录列表存在同款号对：' + (pairKd ? k1 + ' / ' + k2 : '无'));
+  A(!!pairKd && kdCells.filter(x => x === pairKd).length >= 2, '款号列正确显示 ' + pairKd + '（' + kdCells.join(',') + '）');
 
   // ① 填第一行 → 整组联动落库并从列表消失
   const st = w.__test.state();
-  const inp = w.document.querySelector('#unmatchTable input[data-k="VYWB6115LKP1M"][data-f="short"]');
-  inp.value = '战獒';
-  w.__test.saveUnmatchRowByKey('VYWB6115LKP1M');
+  const sample = st.mapping.find(m => m.supplier && m.shortName) || { supplier: '测试供应商有限公司', shortName: '测试简称', buyer: '测试采购员' };
+  const other = st.mapping.find(m => m.supplier && m.shortName && m.supplier !== sample.supplier) || { supplier: '另一家供应商有限公司', shortName: '另一简称' };
+  const inp = w.document.querySelector('#unmatchTable input[data-k="' + k1 + '"][data-f="short"]');
+  inp.value = sample.shortName;
+  const supInp = w.document.querySelector('#unmatchTable input[data-k="' + k1 + '"][data-f="supplier"]');
+  const buyInp = w.document.querySelector('#unmatchTable input[data-k="' + k1 + '"][data-f="buyer"]');
+  if (supInp) supInp.value = sample.supplier;
+  if (buyInp) buyInp.value = sample.buyer || '';
+  w.__test.saveUnmatchRowByKey(k1);
   await sleep(300);
 
-  const rows6115 = st.mapping.filter(m => norm(m.sku) === 'VYWB6115LKP1M' || norm(m.sku) === 'VYWB6115LKP2M');
-  A(rows6115.length === 2, 'SPU 联动：两个同款号 SKU 各落 1 行映射（实得 ' + rows6115.length + '）');
-  A(rows6115.every(m => m.shortName === '战獒'), '两行简称均为「战獒」(' + rows6115.map(m => m.sku + '=' + m.shortName).join(', ') + ')');
+  const rowsPair = st.mapping.filter(m => norm(m.sku) === norm(k1) || norm(m.sku) === norm(k2));
+  A(rowsPair.length === 2, 'SPU 联动：两个同款号 SKU 各落 1 行映射（实得 ' + rowsPair.length + '）');
+  A(rowsPair.every(m => m.shortName === sample.shortName), '两行简称均为「' + sample.shortName + '」(' + rowsPair.map(m => m.sku + '=' + m.shortName).join(', ') + ')');
 
   const keysAfter = Array.prototype.map.call(w.document.querySelectorAll('#unmatchTable input[data-f="short"]'), i => i.dataset.k);
-  A(keysAfter.indexOf('VYWB6115LKP1M') < 0 && keysAfter.indexOf('VYWB6115LKP2M') < 0, '保存后整组行立即从补录列表消失');
+  A(keysAfter.indexOf(k1) < 0 && keysAfter.indexOf(k2) < 0, '保存后整组行立即从补录列表消失');
 
-  // ② 重复填写：模拟行重新出现（陈旧快照回流），同款号另一行已绑「战獒」→ 应弹冲突确认
-  const st2m = st.mapping.find(m => norm(m.sku) === 'VYWB6115LKP2M');
-  st2m.supplier = '广州市战獒箱包有限公司';   // 模拟已绑定过战獒
+  // ② 重复填写：模拟行重新出现（陈旧快照回流），同款号另一行已绑其他供应商 → 应弹冲突确认
+  const st2m = st.mapping.find(m => norm(m.sku) === norm(k2));
+  st2m.supplier = other.supplier;   // 模拟已绑定过另一家
   const tb = w.document.querySelector('#unmatchTable tbody');
-  tb.appendChild(fakeRow(w.document, 'VYWB6115LKP1M', '6115', '格莱尔'));
-  tb.appendChild(fakeRow(w.document, 'VYWB6115LKP2M', '6115', ''));
-  w.__test.saveUnmatchRowByKey('VYWB6115LKP1M');
+  tb.appendChild(fakeRow(w.document, k1, pairKd, sample.shortName));
+  tb.appendChild(fakeRow(w.document, k2, pairKd, ''));
+  w.__test.saveUnmatchRowByKey(k1);
   await sleep(300);
 
   const dlg = w.document.querySelector('.mask .dlg');
@@ -115,17 +125,17 @@ function fakeRow(doc, sku, spu, shortVal) {
     cover.click();
     await sleep(300);
   }
-  const cnt1 = st.mapping.filter(m => norm(m.sku) === 'VYWB6115LKP1M').length;
-  const updated = st.mapping.find(m => norm(m.sku) === 'VYWB6115LKP1M');
+  const cnt1 = st.mapping.filter(m => norm(m.sku) === norm(k1)).length;
+  const updated = st.mapping.find(m => norm(m.sku) === norm(k1));
   A(cnt1 === 1, '重复填写只更新原行，不插重复行（共 ' + cnt1 + ' 行）');
-  A(updated && updated.shortName === '格莱尔', '重复填写后简称已更新为「格莱尔」');
-  const sib = st.mapping.find(m => norm(m.sku) === 'VYWB6115LKP2M');
-  A(sib && sib.shortName === '格莱尔', '冲突覆盖后同款号另一行也同步更新为「格莱尔」');
+  A(updated && updated.shortName === sample.shortName, '重复填写后简称已更新为「' + sample.shortName + '」');
+  const sib = st.mapping.find(m => norm(m.sku) === norm(k2));
+  A(sib && sib.shortName === sample.shortName, '冲突覆盖后同款号另一行也同步更新为「' + sample.shortName + '」');
 
   // ③ localStorage 持久化
   const lsKey = Object.keys(w.localStorage).find(k => /mapping/i.test(k));
   const lsArr = lsKey ? JSON.parse(w.localStorage.getItem(lsKey) || '[]') : [];
-  A(lsArr.some(m => norm(m.sku) === 'VYWB6115LKP1M'), 'localStorage（' + lsKey + '）已持久化补录行');
+  A(lsArr.some(m => norm(m.sku) === norm(k1)), 'localStorage（' + lsKey + '）已持久化补录行');
 
   A(errors.length === 0, '无致命 JS 错误' + (errors.length ? ' → ' + errors.slice(0, 3).join(' | ') : ''));
   process.exit(process.exitCode || 0);

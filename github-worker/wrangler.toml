@@ -1,0 +1,11 @@
+name = "supply-console-github-proxy"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+REPO = "yikeqingsongguo/HY.supply-chain-management"
+BRANCH = "main"
+MAP_PATH = "console/map.json"
+QUOTE_PATH = "console/price.json"
+COMMIT_PREFIX = "chore: console data sync"
+ALLOWED_ORIGINS = "https://supply-console.app.workbuddy.host,https://yikeqingsongguo.github.io,http://localhost:8765,http://localhost:8899"

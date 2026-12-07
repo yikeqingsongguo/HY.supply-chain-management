@@ -2972,6 +2972,21 @@ var CLOUD_CFG = {
   endpoint: 'https://supply-console.app.workbuddy.host',
   publishableKey: 'wbpk_a22cOD3FSFvV9Nmu87W6nc_R1yfBGa7Od00YqyTjkWA4Bvxyk55PdV1'
 };
+/* 纯 GitHub 模式（可选）：配了 Worker 地址就不再使用 WorkBuddy 云服务资源点。
+   URL / 写口令存 localStorage，避免把 GitHub token 暴露在前端：
+   localStorage.setItem('wb_purch_gh_worker','https://xxx.workers.dev')
+   localStorage.setItem('wb_purch_gh_key','...')  // 与 Worker Secret WRITE_KEY 一致
+   也可用 ?ghworker=https://... 临时指定（仅本机生效）。 */
+var GH_CFG = {
+  worker: (function () {
+    var q = '';
+    try { q = new URLSearchParams(location.search).get('ghworker') || ''; } catch (e) {}
+    if (q) return q;
+    try { return localStorage.getItem('wb_purch_gh_worker') || ''; } catch (e) { return ''; }
+  })(),
+  writeKey: (function () { try { return localStorage.getItem('wb_purch_gh_key') || ''; } catch (e) { return ''; } })()
+};
+function ghMode() { return !!GH_CFG.worker; }
 var T_MAP = 'sku_map', T_QUOTE = 'sku_quote';
 var LS_PREFIX = 'wb_purch_map_';
 var LS_MAP = LS_PREFIX + 'mapping';
@@ -2985,6 +3000,8 @@ var state = {
   mapLoaded: false,
   syncMode: 'init',     // init | cloud | local
   cloudOK: false,
+  githubOK: false,       // true = 数据来自 Cloudflare Worker → GitHub 仓库
+  githubError: '',
   cloudBlocked: false,  // true = 云端按域名拒绝，本页只读写本机（不再尝试请求，避免每次保存都失败）
   readOnly: true,       // 默认只读：映射表 / 待下单需管理员口令解锁后才能改（防他人误改）
   editUnlocked: false,  // 本次会话是否已解锁编辑
@@ -3139,6 +3156,29 @@ function db() {
   return (c && c.database) ? c.database : null;
 }
 function cloudReason() { return cloudErr || '云端不可用'; }
+
+/* GitHub Worker 调用：token 只存在 Worker Secrets，前端只传可选的写口令 */
+function ghApi(path, opts) {
+  if (!ghMode()) return Promise.reject(new Error('未配置 GitHub Worker'));
+  opts = opts || {};
+  var headers = { 'Accept': 'application/json' };
+  if (opts.body) headers['Content-Type'] = 'application/json';
+  if (GH_CFG.writeKey) headers['X-Write-Key'] = GH_CFG.writeKey;
+  var url = GH_CFG.worker.replace(/\/$/, '') + path;
+  return fetch(url, {
+    method: opts.method || 'GET', headers: headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  }).then(function (r) {
+    return r.json().catch(function () { return null; }).then(function (j) {
+      if (!r.ok || (j && j.ok === false)) {
+        var e = new Error((j && j.error) || ('GitHub Worker HTTP ' + r.status));
+        e.status = r.status;
+        throw e;
+      }
+      return j;
+    });
+  });
+}
 /* 云端按发布域名校验来源：GitHub Pages 域名会被拒，这里给出明确提示 + 云端管理台入口 */
 function showCloudBanner(on) {
   var b = $('cloudBanner');
@@ -13913,6 +13953,16 @@ function fetchAllRows(d, table, cols, pageSize) {
 
 /* 从云端拉全量：映射表 + 报价，报价拼成 price.json 同构结构供 applyPriceJson 复用 */
 function fetchCloudMap() {
+  if (ghMode()) return ghApi('/all').then(function (res) {
+    var pj = {};
+    (res.quote || []).forEach(function (q) {
+      var sku = Core.normText(q.sku), sup = Core.normText(q.supplier);
+      if (!sku || !sup || q.price === null || q.price === undefined) return;
+      if (!pj[sku]) pj[sku] = {};
+      pj[sku][sup] = { price: String(q.price), currency: q.currency || '', validFrom: q.valid_from || '', validTo: q.valid_to || '' };
+    });
+    return { rows: res.map || [], prices: pj, quoteCount: (res.quote || []).length };
+  });
   var d = db();
   if (!d) return Promise.reject(new Error('no-sdk'));
   return Promise.all([
@@ -14067,6 +14117,9 @@ function initMapping() {
     }
   } catch (e) { /* ignore */ }
 
+  /* 纯 GitHub 模式：Worker + 仓库是唯一权威源，不碰 WorkBuddy 云服务资源点 */
+  if (ghMode()) return initFromGithub(local);
+
   /* 本机模式：同域发布映射（map.json / price.json）优先，回退 BUNDLED_MAP，本地改动叠加。
      两种情况会走到这里：① 页面没有云端 SDK；② 云端按域名拒绝（GitHub Pages 就属于②）。 */
   function initFromPublished(local) {
@@ -14216,8 +14269,174 @@ function initMapping() {
   });
 }
 
+  /* 纯 GitHub 模式：Cloudflare Worker → GitHub 仓库，完全不调用 WorkBuddy 云服务 */
+  function initFromGithub(local) {
+    setSync('busy', '从 GitHub 加载…');
+    return ghApi('/all').then(function (res) {
+      var mapRows = Array.isArray(res.map) ? res.map : [];
+      var quoteRows = Array.isArray(res.quote) ? res.quote : [];
+      var mapping = cloudRowsToMap(mapRows);
+      var localBySku = {};
+      if (local && local.length) local.forEach(function (m) { if (m.sku) localBySku[Core.normSKU(m.sku)] = m; });
+      mapping.forEach(function (base) {
+        var k = Core.normSKU(base.sku), lm = localBySku[k];
+        if (!lm) return;
+        if (lm._deleted) { delete localBySku[k]; base._deleted = true; return; }
+        if (lm.updated) {
+          if (lm.supplier && lm.supplier !== base.supplier) base.supplier = lm.supplier;
+          if (lm.buyer && lm.buyer !== base.buyer) base.buyer = lm.buyer;
+          if (lm.shortName && lm.shortName !== base.shortName) base.shortName = lm.shortName;
+          if (lm.note) base.note = lm.note;
+        }
+        if (lm.price || lm.priceSupplier) {
+          base.price = Core.normText(lm.price || '');
+          base.priceSupplier = Core.normText(lm.priceSupplier || '');
+          base._localPrice = true;
+        }
+        if (Array.isArray(lm.alts) && lm.alts.length) { base.alts = lm.alts; base._localPrice = true; }
+        delete localBySku[k];
+      });
+      mapping = mapping.filter(function (m) { return !m._deleted; });
+      Object.keys(localBySku).forEach(function (k) {
+        var m = localBySku[k];
+        mapping.push({
+          rid: Core.normSKU(m.sku), sku: Core.normText(m.sku), supplier: Core.normText(m.supplier),
+          buyer: Core.normText(m.buyer), shortName: Core.normText(m.shortName), note: Core.normText(m.note),
+          updated: m.updated || nowStr(), price: Core.normText(m.price || ''),
+          priceSupplier: Core.normText(m.priceSupplier || ''), alts: Array.isArray(m.alts) ? m.alts : [],
+          _new: false, _dirty: false, _deleted: false, _sel: false
+        });
+      });
+      /* 云端报价表拼成 price.json 同构结构，复用既有合并逻辑 */
+      var pj = {};
+      quoteRows.forEach(function (q) {
+        var sku = Core.normText(q.sku), sup = Core.normText(q.supplier);
+        if (!sku || !sup || q.price === null || q.price === undefined) return;
+        if (!pj[sku]) pj[sku] = {};
+        pj[sku][sup] = {
+          price: String(q.price), currency: q.currency || '',
+          validFrom: q.valid_from || '', validTo: q.valid_to || ''
+        };
+      });
+      applyPriceJson(mapping, pj);
+      normalizeQuoteOwnership(mapping);
+      state.mapping = mapping;
+      state.githubOK = true;
+      state.githubError = '';
+      state.remoteMap = true;
+      state.cloudOK = false;
+      state.cloudBlocked = false;
+      showCloudBanner(false);
+      saveLocalMap();
+      setSync('cloud', '已连接 GitHub · 映射 ' + mapping.length + ' 条 · 报价 ' + quoteRows.length + ' 条');
+      return Promise.resolve();
+    }).catch(function (err) {
+      state.githubOK = false;
+      state.githubError = (err && err.message) || String(err);
+      cloudErr = 'GitHub Worker 不可用：' + state.githubError;
+      return initFromPublished(local);
+    });
+  }
+
+  /* GitHub 模式保存：整表快照一次提交，避免上千行逐条 commit。
+     主价归属仍按 priceSupplier，与 WorkBuddy 云路径同一口径。 */
+  function githubSaveMapping(silent) {
+    purgeEmptyMapRows();
+    var need = state.mapping.some(function (m) {
+      return (m._deleted && m.rid) || (m._new && !m._deleted && m.sku) ||
+             (m._dirty && !m._deleted) ||
+             (!silent && m._localPrice && m.rid && !m._deleted && (m.price || (m.alts && m.alts.length)));
+    });
+    if (!need) {
+      if (!silent) toast('没有需要保存的改动');
+      state.unsavedEdits = 0;
+      return Promise.resolve();
+    }
+    if (saveMapping._busy) {
+      saveMapping._queued = true;
+      if (!silent) toast('上一次保存还在进行中，已排队', 'ok');
+      return Promise.resolve();
+    }
+    saveMapping._busy = true;
+    setSync('busy', '保存到 GitHub…');
+
+    var mapRows = [], seenSku = {};
+    state.mapping.forEach(function (m) {
+      if (m._deleted || !m.sku) return;
+      var sku = Core.normSKU(m.sku);
+      if (!sku || seenSku[sku]) return;
+      seenSku[sku] = 1;
+      mapRows.push({
+        id: m.rid || sku, sku: sku,
+        supplier: Core.normText(m.supplier), buyer: Core.normText(m.buyer),
+        short_name: Core.normText(m.shortName || ''), note: Core.normText(m.note || ''),
+        updated_at: m.updated || nowStr()
+      });
+    });
+    var quoteRows = [], seenQuote = {};
+    function addQuote(sku, sup, price, buyer, shortName, currency, validFrom, validTo) {
+      var s = Core.normText(sup);
+      var n = Number(String(price == null ? '' : price).replace(/[^\d.\-]/g, ''));
+      if (!s || !isFinite(n) || n <= 0) return;
+      var k = sku + '|' + Core.normSKU(s);
+      if (seenQuote[k]) return;
+      seenQuote[k] = 1;
+      quoteRows.push({
+        id: k, sku: sku, supplier: s,
+        buyer: Core.normText(buyer || ''), short_name: Core.normText(shortName || ''),
+        price: n, currency: Core.normText(currency || ''),
+        valid_from: Core.normText(validFrom || ''), valid_to: Core.normText(validTo || ''),
+        updated_at: nowStr()
+      });
+    }
+    state.mapping.forEach(function (m) {
+      if (m._deleted || !m.sku) return;
+      var sku = Core.normSKU(m.sku);
+      if (!sku) return;
+      if (m.priceSupplier && m.price) {
+        var si = supplierInfoOf(m.priceSupplier);
+        addQuote(sku, m.priceSupplier, m.price, si.buyer, si.short, '', '', '');
+      }
+      (m.alts || []).forEach(function (a) {
+        var ai = supplierInfoOf(a.supplier);
+        addQuote(sku, a.supplier, a.price, a.buyer || ai.buyer, ai.short || a.shortName,
+          a.currency, a.validFrom, a.validTo);
+      });
+    });
+    function finish(ok) {
+      saveMapping._busy = false;
+      if (saveMapping._queued) {
+        saveMapping._queued = false;
+        setTimeout(function () { saveMapping(true); }, 80);
+      }
+      return ok;
+    }
+    return ghApi('/commit', { method: 'POST', body: { map: mapRows, quote: quoteRows } }).then(function (res) {
+      state.mapping = state.mapping.filter(function (m) { return !m._deleted; });
+      state.mapping.forEach(function (m) { m._new = false; m._dirty = false; m.rid = Core.normSKU(m.sku); });
+      state.githubOK = true;
+      state.githubError = '';
+      state.dirty = false;
+      state.unsavedEdits = 0;
+      saveLocalMap();
+      setSync('cloud', '已同步 GitHub · ' + (res.mapCount || mapRows.length) + ' 条映射 / ' +
+        (res.quoteCount || quoteRows.length) + ' 条报价 · ' + nowStr().slice(11));
+      if (!silent) toast('已保存到 GitHub', 'ok');
+      finish(true);
+      refreshAll();
+      return Promise.resolve();
+    }).catch(function (e) {
+      setSync('err', 'GitHub 保存失败 · 点此重试');
+      toast('保存失败：' + ((e && e.message) || e), 'err');
+      finish(false);
+      return Promise.resolve();
+    });
+  }
+
+
 /* 保存：把脏记录提交云端（silent=true 供补录自动保存用：不弹进度框、文案区分） */
 function saveMapping(silent) {
+  if (ghMode()) return githubSaveMapping(silent);
   purgeEmptyMapRows();   // 同步前自动剔除没有任何数据的空行
   /* 云端封锁可自愈：cloudBlocked 只是「上一次探测失败」的快照，不能永久锁死。
      超过 60s 后重新拿一次连接，成功就恢复自动同步；失败再记一次时间戳。
@@ -16683,12 +16902,22 @@ function allUnmatchKeys() {
     if (String(m.supplier || '').trim()) return;
     base.push(m.sku);
   });
+  /* 关键：weekly.json 的 pending_skus 是「构建时」的快照，用户在映射表补完之后
+     不会立刻重建，所以必须用当前映射再过滤一次；否则填过的 SKU 仍会赖在补录页。 */
+  var idx = buildMapIndex();
+  var pfx = (window.Core && Core.parsePrefixes) ? Core.parsePrefixes(state.opts.prefixes) : [];
+  function mapped(k) {
+    if (!window.Core || !Core.lookupSKU) return false;
+    var r = Core.lookupSKU(k, idx, pfx);
+    return !!(r && r.hit && String(r.hit.supplier || '').trim());
+  }
   var seen = {}, out = [];
   base.concat(wkPendingKeys()).forEach(function (k) {
     if (!k) return;
     if (String(k).toUpperCase().indexOf('VYTK') >= 0) return;   // 全局排除项，无需补录
     var nk = (window.Core && Core.normSKU) ? Core.normSKU(k) : String(k).toUpperCase();
     if (!nk || seen[nk]) return;
+    if (mapped(k)) return;                                      // 当前映射已有供应商 → 不再算未填写
     seen[nk] = 1; out.push(k);
   });
   return out;
@@ -16711,6 +16940,15 @@ function renderUnmatchPanel() {
   var keys = _allKeys.slice();
   var q = (state.unmatchSearch || '').trim().toLowerCase();
   if (q) keys = keys.filter(function (k) { return k.indexOf(q) >= 0; });
+  /* 补录行回填：映射表里已有简称/全称/采购员/备注的，直接显示出来，
+     避免「映射表明明填了，补录页却是一排空白输入框」。 */
+  var _umIdx = buildMapIndex();
+  var _umPfx = (window.Core && Core.parsePrefixes) ? Core.parsePrefixes(state.opts.prefixes) : [];
+  function unmatchHit(k) {
+    if (!window.Core || !Core.lookupSKU) return null;
+    var r = Core.lookupSKU(k, _umIdx, _umPfx);
+    return (r && r.hit) ? r.hit : null;
+  }
 
   var brandKeys = keys.filter(isBrandSKU);
   if (brandKeys.length > 0) {
@@ -16768,12 +17006,19 @@ function renderUnmatchPanel() {
       tdSku.appendChild(brandTag);
     }
     tr.appendChild(tdSku);
+    var _hit = unmatchHit(k);
     UNMATCH_FIELDS.forEach(function (fld) {
       var td = el('td');
       var inp = document.createElement('input');
       inp.className = 'inp-cell';
       inp.dataset.k = k; inp.dataset.f = fld.key; inp.dataset.idx = String(i);
       inp.placeholder = fld.key === 'short' ? '填或选简称' : (fld.key === 'note' ? '可选' : '自动带出或手填');
+      if (_hit) {
+        if (fld.key === 'short') inp.value = _hit.shortName || _hit.short || '';
+        else if (fld.key === 'supplier') inp.value = _hit.supplier || '';
+        else if (fld.key === 'buyer') inp.value = _hit.buyer || '';
+        else if (fld.key === 'note') inp.value = _hit.note || '';
+      }
       inp.onkeydown = function (e) {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -17888,7 +18133,9 @@ function openUnlock() {
 /* 步骤条上"未匹配补录"的红数 badge */
 function renderUnmatchBadge() {
   var b = $('badgeUnmatch'); if (!b) return;
-  var n = state.matchResult ? state.matchResult.unmatchedKeys.length : 0;
+  /* 用与补录页同一套口径（含映射过滤），否则会出现 badge 有数字、点进去已清空 */
+  var n = (typeof allUnmatchKeys === 'function') ? allUnmatchKeys().length
+    : (state.matchResult ? state.matchResult.unmatchedKeys.length : 0);
   b.classList.toggle('hidden', !n);
   b.textContent = n;
 }
@@ -19710,6 +19957,10 @@ window.__test = {
   state: function () { return state; },
   saveMapping: saveMapping,
   fetchCloudMap: fetchCloudMap,
+  ghMode: ghMode,
+  ghApi: ghApi,
+  initFromGithub: initFromGithub,
+  githubSaveMapping: githubSaveMapping,
   db: db,
   cloudSDK: cloudSDK,
   cloudReason: cloudReason,
