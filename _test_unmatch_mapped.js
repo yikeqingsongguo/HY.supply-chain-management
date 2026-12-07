@@ -70,6 +70,22 @@ const A = (ok, m) => { if (ok) { pass++; console.log('PASS:', m); } else { fail+
     });
     const shortInp = r2 && r2.querySelector('input[data-f="short"]');
     A(!!shortInp && shortInp.value === '回填简称', '补录行回填映射表简称');
+
+    /* 静默保存（onblur 路径）后，已补齐供应商的行要立刻从 DOM 消失，不能等整表刷新 */
+    const supInp2 = r2 && r2.querySelector('input[data-f="supplier"]');
+    const buyInp2 = r2 && r2.querySelector('input[data-f="buyer"]');
+    if (supInp2) supInp2.value = '测试供应商有限公司';
+    if (buyInp2) buyInp2.value = '测试采购员';
+    const beforeN = Number((w.document.getElementById('unmatchCount') || {}).textContent || 0);
+    w.__test.saveUnmatchRowByKey(k2, { quiet: true });
+    await sleep(200);
+    const stillRow = Array.from(w.document.querySelectorAll('#unmatchTable tbody tr')).some(tr => {
+      const td = tr.querySelector('td.sku-big');
+      return td && td.textContent.trim() === k2;
+    });
+    const afterN = Number((w.document.getElementById('unmatchCount') || {}).textContent || 0);
+    A(!stillRow, '静默保存后已映射行立即从 DOM 移除');
+    A(afterN < beforeN, '未匹配计数同步下降（' + beforeN + ' → ' + afterN + '，含同款号联动）');
   }
 
   console.log('\n==== ' + (fail === 0 ? 'ALL PASS' : 'FAILED') + ' ==== ' + pass + ' 通过 / ' + fail + ' 失败');

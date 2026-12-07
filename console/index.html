@@ -16855,7 +16855,7 @@ function saveUnmatchRowByKey(key, opts) {
       } catch (eRedraw) {}
     }
     scheduleUnmatchAutoSave();
-    if (quiet) return;
+    if (quiet) { pruneMappedUnmatchRows(); return; }
     if (bySpu) {
       var extra = plan.length - 1 - conflictSkipped;
       var tail = conflictSkipped ? '，跳过冲突 ' + conflictSkipped + ' 行' : '';
@@ -16921,6 +16921,32 @@ function allUnmatchKeys() {
     seen[nk] = 1; out.push(k);
   });
   return out;
+}
+
+/* 静默保存后只清理「已补齐供应商」的行，不重建整张表：
+   否则 onblur 每 500ms 触发一次全量 refresh，会把正在输入的下一个格子打断。 */
+function pruneMappedUnmatchRows() {
+  var tb = unmatchPanelBody();
+  if (!tb) return;
+  var idx = buildMapIndex();
+  var pfx = (window.Core && Core.parsePrefixes) ? Core.parsePrefixes(state.opts.prefixes) : [];
+  var removed = 0;
+  Array.prototype.slice.call(tb.querySelectorAll('tr')).forEach(function (tr) {
+    var inp = tr.querySelector('input[data-f="supplier"]');
+    if (!inp) return;
+    var k = inp.dataset.k;
+    if (!k) return;
+    var r = (window.Core && Core.lookupSKU) ? Core.lookupSKU(k, idx, pfx) : null;
+    if (r && r.hit && String(r.hit.supplier || '').trim()) {
+      tr.parentNode.removeChild(tr);
+      removed++;
+    }
+  });
+  if (!removed) return;
+  var n = allUnmatchKeys().length;
+  var c = $('unmatchCount'); if (c) c.textContent = n;
+  var h = $('unmatchCountHead'); if (h) h.textContent = n;
+  if (typeof renderUnmatchBadge === 'function') renderUnmatchBadge();
 }
 
 function renderUnmatchPanel() {
