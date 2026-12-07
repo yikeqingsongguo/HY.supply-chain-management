@@ -9,6 +9,17 @@
 
 ---
 
+## v2.8.4 · 2026-12-07
+
+### 修复：管理台 iframe 缓存导致新逻辑不生效
+- 主站 iframe 地址加版本号：`console/index.html?sharecode=...&v=20261207b`，避免浏览器继续用旧版管理台。
+- `console/index.html` 的 `<head>` 增加 `Cache-Control: no-cache, no-store, must-revalidate` 与 `Pragma: no-cache`。
+- 一致性：`index.template.html` / `index.html` / `_deploy_web` 三处 iframe 地址一致；
+  `console/index.html` 与 `_deploy_web/console/index.html` md5 一致。
+- 回归：headless、补录联动、补录映射清理、GitHub Worker、云端回退、周计划全部通过。
+
+---
+
 ## v2.8.2 · 2026-12-07
 
 ### 修复：补录填写后行不消失、计数不变
