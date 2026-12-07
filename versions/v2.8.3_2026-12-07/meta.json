@@ -1,0 +1,14 @@
+{
+  "version": "2.8.3",
+  "date": "2026-12-07",
+  "type": "patch",
+  "title": "修复管理台iframe缓存",
+  "description": "iframe加版本号，console加no-cache meta，确保补录清理逻辑上线即生效。",
+  "reason": "用户反馈补录填写后仍不消失，线上HTML已更新但iframe缓存旧页。",
+  "impact": "index.template.html、index.html、console/index.html、CHANGELOG、交付文档；不改数据口径。",
+  "data_updated_at": "2026-12-07 10:01",
+  "parent_version": "v2.8.2",
+  "page_file": "index.html",
+  "author": "RE",
+  "created_at": "2026-12-07 11:19:33"
+}

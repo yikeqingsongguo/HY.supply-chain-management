@@ -36,3 +36,4 @@
 | 2.8.0 | 2026-12-07 | 功能/较大改动 | 首页本周应交新品与GitHub数据后端 | index.template.html、index.html、console/index.html、clean.py、data.json、CHANGELOG、交付文档；数据口径新增po_date，未改历史月份口径。 | [2.8.0](versions/v2.8.0_2026-12-07) |
 | 2.8.1 | 2026-12-07 | 小修/微调 | 修复补录填写后行不消失 | console/index.html、_test_unmatch_mapped.js、CHANGELOG、交付文档；不改数据口径。 | [2.8.1](versions/v2.8.1_2026-12-07) |
 | 2.8.2 | 2026-12-07 | 小修/微调 | 修复补录填写后行不消失 | console/index.html、_test_unmatch_mapped.js、CHANGELOG、交付文档；不改数据口径。 | [2.8.2](versions/v2.8.2_2026-12-07) |
+| 2.8.3 | 2026-12-07 | 小修/微调 | 修复管理台iframe缓存 | index.template.html、index.html、console/index.html、CHANGELOG、交付文档；不改数据口径。 | [2.8.3](versions/v2.8.3_2026-12-07) |
