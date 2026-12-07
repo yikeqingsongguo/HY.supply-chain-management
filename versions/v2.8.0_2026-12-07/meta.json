@@ -1,0 +1,14 @@
+{
+  "version": "2.8.0",
+  "date": "2026-12-07",
+  "type": "minor",
+  "title": "首页本周应交新品与GitHub数据后端",
+  "description": "首页今日待办改为本周应交新品（自然周+逾期，待交/逾期筛选，五列含采购单号/交货日期，明细列按参考表）；补录按当前映射过滤并回填；新增Cloudflare Worker→GitHub数据后端；新增佐罗/中业裕源简称与采购日期字段。",
+  "reason": "用户要求首页按本周应交新品跟进，并解决WorkBuddy云资源点消耗与补录陈旧快照问题。",
+  "impact": "index.template.html、index.html、console/index.html、clean.py、data.json、CHANGELOG、交付文档；数据口径新增po_date，未改历史月份口径。",
+  "data_updated_at": "2026-12-07 10:01",
+  "parent_version": "v2.7.0",
+  "page_file": "index.html",
+  "author": "RE",
+  "created_at": "2026-12-07 10:41:33"
+}
