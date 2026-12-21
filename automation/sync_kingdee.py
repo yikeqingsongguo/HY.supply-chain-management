@@ -281,6 +281,7 @@ def main():
                 env_recv = env.copy()
                 env_recv["KINGDEE_FORM"] = "收料通知单列表"
                 env_recv["KINGDEE_PO_SCHEME"] = cfg.get("sync", {}).get("recv_scheme", "111111")
+                env_recv["KINGDEE_PO_SCHEME_CTROL"] = cfg.get("sync", {}).get("recv_scheme_ctrol", "")
                 run_subprocess(
                     [python_exe, str(collector_dir / "kingdee_collector.py"), "--export-only"],
                     cwd=str(collector_dir),

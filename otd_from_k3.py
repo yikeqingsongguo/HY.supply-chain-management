@@ -212,7 +212,11 @@ def _build_period(live_path, rows_path):
 
 # 多期数据源：当月为 build_k3live.py 最新产出，其余为已归档月份快照。
 # 新增月份只需在这里加一行，页面月份切换会自动出现。
+# 2026-12-08：12 月改指向 build_dec_latest.py 12-07 产出（区间 12-01~12-06，
+# 495 行），原 LIVE_PATH 仍保留在列表中作兜底；同 period 由 seen 去重、先到先得，
+# 11 月封账快照不受影响。
 SOURCES = [
+    (os.path.join(K3_DIR, "k3_live_202612.json"), os.path.join(K3_DIR, "q2_rows_202612.json")),
     (LIVE_PATH, ROWS_PATH),
     (os.path.join(K3_DIR, "k3_live_202611.json"), os.path.join(K3_DIR, "q2_rows_202611.json")),
 ]

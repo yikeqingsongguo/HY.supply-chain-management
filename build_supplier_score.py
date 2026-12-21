@@ -24,7 +24,9 @@ from collections import defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data.json")
 # 采购部工作台的准交率数据源（单一事实源，与工作台同源）
-K3LIVE = r"C:\Users\admin\Desktop\财年指标及数据\k3_live.json"
+# 2026-12-08：12 月主看板已切到 build_dec_latest.py 12-07 产出，评分表同源对齐；
+# 与 otd_from_k3.SOURCES 首项保持一致，避免同页出现 61.54% / 81.68% 两套数字。
+K3LIVE = r"C:\Users\admin\Desktop\财年指标及数据\k3_live_202612.json"
 BUILD_K3LIVE = r"C:\Users\admin\Desktop\财年指标及数据\build_k3live.py"
 VENV_PY = r"C:\Users\admin\.workbuddy\binaries\python\envs\default\Scripts\python.exe"
 
